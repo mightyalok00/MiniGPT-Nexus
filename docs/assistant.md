@@ -2,6 +2,8 @@
 
 Open http://127.0.0.1:8537. The VS Code task Run MiniGPT (Ctrl+Shift+B) runs start.py using the project virtual environment. Stop with Ctrl+C in that task. Both ports are loopback only. Keep them private because there is no account separation or authentication.
 
+For screenshot text, attach an image in the browser and enter `/ocr`. For questions about an uploaded image, install the optional SmolVLM vision model. Both features return text. Neither generates images.
+
 ## Assistant upgrades · December 2026
 
 The default model is Qwen3-4B-Instruct-2507, a pretrained model quantized to NF4 by Unsloth. Weights are from https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-bnb-4bit revision f12db89cd5156e090618dded9b4367f23f8f3b33. The model card is under models/qwen3. Verify downloads against the source metadata. No remote model code runs. Only one Qwen is held on the GPU at a time. Allow extra time after switching models. Qwen 2.5 is a faster alternative. MiniGPT remains the separate custom model.

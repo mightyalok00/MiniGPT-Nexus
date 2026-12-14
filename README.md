@@ -8,6 +8,8 @@
 
 Run a multilingual assistant on a Windows laptop, or train a small decoder from random weights. Both use the same chat interface, local SQLite history and FastAPI service.
 
+MiniGPT Nexus focuses on text and voice conversations. It does not generate images. The browser interface can read text from screenshots and answer questions about images you provide.
+
 ## Windows desktop · v2.0.0
 
 [Download the x64 setup program](https://github.com/mightyalok00/MiniGPT-Nexus/releases/download/v2.0.0/MiniGPT-Nexus-Setup.exe) and compare its SHA-256 with the [release checksum](https://github.com/mightyalok00/MiniGPT-Nexus/releases/download/v2.0.0/SHA256SUMS.txt). The installer is unsigned. Use a CUDA-capable NVIDIA GPU and a compatible driver. First launch downloads Python 3.12, dependencies, Qwen3, Whisper and Hindi speech. Keep the console open until chat appears. Relaunch the desktop shortcut to retry interrupted downloads. From a source checkout, run **desktop.bat** with Python 3.12 or uv installed.
