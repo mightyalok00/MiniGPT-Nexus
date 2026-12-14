@@ -12,7 +12,7 @@ cffi==2.1.1
 charset-normalizer==3.5.3
 click==8.5.1
 colorama==0.4.6
-comtypes==1.5.0
+comtypes==1.5.0; sys_platform == "win32"
 ctranslate2==4.9.3
 ddgs==9.16.1
 fastapi==0.168.0
@@ -55,12 +55,12 @@ pydantic==2.14.4
 pydantic-core==2.50.5
 pydeck==0.9.4
 pypdf==7.3.1
-pypiwin32==223
+pypiwin32==223; sys_platform == "win32"
 python-dateutil==4.0.0
 python-docx==1.2.0
 python-multipart==0.0.34
-pyttsx3==2.99
-pywin32==312
+pyttsx3==2.99; sys_platform == "win32"
+pywin32==312; sys_platform == "win32"
 pyyaml==6.0.4
 rapidocr-onnxruntime==1.4.4
 referencing==0.37.0

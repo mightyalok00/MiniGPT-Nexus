@@ -1,0 +1,13 @@
+services:
+  nexus:
+    build: .
+    gpus: all
+    ports:
+      - "127.0.0.1:8537:8537"
+    volumes:
+      - ./models:/opt/nexus/models:ro
+      - history:/state
+    environment:
+      NEXUS_STATE: /state
+volumes:
+  history: {}

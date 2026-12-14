@@ -1,0 +1,15 @@
+**
+!app.py
+!start.py
+!requirements.txt
+!scripts/
+!scripts/*.py
+!scripts/models.json
+!tests/
+!tests/*.py
+!nexus/
+!nexus/**/
+!nexus/**/*.py
+!nexus/**/*.css
+**/__pycache__/
+**/*.pyc

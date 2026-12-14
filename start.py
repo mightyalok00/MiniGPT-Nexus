@@ -7,8 +7,7 @@ os.environ.update(
     HF_HUB_DISABLE_TELEMETRY="1",
     STREAMLIT_BROWSER_GATHER_USAGE_STATS="false",
 )
-if not Path("chat.pt").exists():
-    sys.exit("Run train.py first")
+
 if "--test" in sys.argv:
     os.environ["MINIGPT_TEST"] = "1"
 with subprocess.Popen(
@@ -16,7 +15,7 @@ with subprocess.Popen(
         sys.executable,
         "-m",
         "uvicorn",
-        "api:app",
+        "nexus.services.api:app",
         "--host",
         "127.0.0.1",
         "--port",
@@ -42,7 +41,8 @@ with subprocess.Popen(
                 "streamlit",
                 "run",
                 "app.py",
-                "--server.address=127.0.0.1",
+                "--server.address="
+                + ("0.0.0.0" if os.getenv("NEXUS_CONTAINER") == "1" else "127.0.0.1"),
                 "--server.port=8537",
                 "--server.headless=true",
                 *args,
