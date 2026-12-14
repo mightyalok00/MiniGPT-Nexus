@@ -8,6 +8,16 @@
 
 Run a multilingual assistant on a Windows laptop, or train a small decoder from random weights. Both use the same chat interface, local SQLite history and FastAPI service.
 
+## Windows desktop · v2.0.0
+
+[Download the x64 setup program](https://github.com/mightyalok00/MiniGPT-Nexus/releases/download/v2.0.0/MiniGPT-Nexus-Setup.exe) and compare its SHA-256 with the [release checksum](https://github.com/mightyalok00/MiniGPT-Nexus/releases/download/v2.0.0/SHA256SUMS.txt). The installer is unsigned. Use a CUDA-capable NVIDIA GPU and a compatible driver. First launch downloads Python 3.12, dependencies, Qwen3, Whisper and Hindi speech. Keep the console open until chat appears. Relaunch the desktop shortcut to retry interrupted downloads. From a source checkout, run **desktop.bat** with Python 3.12 or uv installed.
+
+Select a language, then **Start voice**. Pause briefly after each question. For wake mode say “Hey Mini GPT” and your question together. Local recognition processes each utterance while listening, including when wake mode is enabled. Use headphones for voice interruption. **Esc** interrupts playback or requests cancellation at the next response chunk. **Stop voice** ends microphone capture. The desktop client keeps web tools off. Chat text is saved in the local API’s SQLite database. It reuses an existing Nexus service on port 8137, including that service’s models and history. Close other Nexus services first for separate storage.
+
+Setup installs under `%LOCALAPPDATA%\MiniGPT Nexus\2.0.0`. Uninstalling leaves generated environments, downloaded models and chat data there. Back up personal files before removing them manually.
+
+## Browser interface
+
 [Watch the 16-second demo](https://github.com/mightyalok00/MiniGPT-Nexus/raw/main/assets/demo.mp4) · [Assistant guide](docs/assistant.md) · [Training](docs/training.md) · [Engineering overview](docs/portfolio.md)
 
 ![MiniGPT Nexus in dark mode with a local arithmetic answer and follow-up](assets/chat.png)

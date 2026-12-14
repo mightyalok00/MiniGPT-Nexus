@@ -88,3 +88,9 @@
 !/tests/test_vision.py
 !/tests/test_weather.py
 !/tests/verify.py
+!/nexus/desktop.py
+!/nexus/assistant/voice.py
+!/scripts/desktop.iss
+!/desktop.bat
+!/tests/test_voice.py
+!/scripts/package_windows.py

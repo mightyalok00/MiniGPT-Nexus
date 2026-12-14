@@ -91,3 +91,9 @@ Run python -m tests.test_phase6 for isolated local checks. Run python -m nexus.e
 ## Corrected assistant adapter
 
 The API reads models/candidates/active.txt at startup. The selected 4B adapter loads before the server accepts requests. The 1.5B and scratch models remain separate. For rollback, rename active.txt to active.disabled and restart the app. To restore it, rename back and restart. Stop GPU inference before further training. The current --pilot set includes 16 public and 56 local examples plus any approved personal additions, with eight additional examples reserved for validation. Use python -m tests.test_targets to check token alignment. Generated reports stay local.
+
+## Chat workspace
+
+Chats contains searchable conversation titles. Settings contains online tools, language, documents, voice and preferences. Save chat downloads the current transcript as plain text. Keep exports private.
+
+The local solver handles arithmetic follow-ups, squares, cubes, perfect square roots and relative weekday questions. For example, try "What is 6 cubed minus 4?" or "What day is 10 days after Friday?" Document questions require matching keywords. Explicit overview requests use the first three excerpts. Fenced Python examples receive a syntax check only. No generated code runs automatically.

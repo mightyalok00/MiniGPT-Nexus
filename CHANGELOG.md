@@ -1,3 +1,11 @@
+# MiniGPT Nexus v2.0.0
+
+- Added native Windows desktop chat, streaming answers and an opt-in hands-free voice loop with a live meter, wake phrase and interruption.
+- Added an unsigned Windows x64 installer with verified uv and first-run downloads. Requires internet during setup and an NVIDIA CUDA GPU.
+- Updated Streamlit navigation, themes and chat export.
+- Improved weekday and arithmetic answers, Python syntax checks and document relevance filtering.
+- Added synthetic voice and desktop control tests. Physical audio devices require local validation.
+
 # MiniGPT Nexus v1.0.0
 
 First versioned source release.

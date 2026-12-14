@@ -54,6 +54,7 @@ def model_info():
         ]
         + (["minigpt"] if net else []),
         "phase6": True,
+        "exact_answers": True,
         "training_format": 3,
         "adapter": brain.serving_adapter.name if brain.serving_adapter else None,
         "loaded": bool(brain.active),
@@ -232,9 +233,11 @@ def assistant(req: AssistantRequest):
                 history = []
                 memory = ""
             elif req.document:
+                history = []
+                memory = ""
                 context, source = library.retrieve(q, req.document)
                 if not context:
-                    direct = "This document is unavailable. Select it again."
+                    direct = "No matching passages in that document. Try a specific keyword or ask for a summary."
             elif req.search_history:
                 terms = [w for w in q.split() if len(w) > 3][:8]
                 if terms:

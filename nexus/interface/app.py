@@ -1,3 +1,4 @@
+from nexus.assistant.conversation import exact_answer, python_check
 from nexus.interface import cockpit
 import base64
 import time
@@ -62,6 +63,7 @@ def request(path, body=None):
 def select(thread=None):
     st.session_state.thread = thread or str(uuid4())
     st.session_state.pop("sound", None)
+    st.session_state.pop("review", None)
 
 
 def safe(s):
@@ -73,6 +75,7 @@ if "thread" not in st.session_state:
     select()
 thread = st.session_state.thread
 with st.sidebar:
+    st.html('<div class="nx-brand"><span>✦</span> MiniGPT Nexus</div>')
     st.button(
         "New chat",
         icon=":material/add:",
@@ -96,193 +99,224 @@ with st.sidebar:
     doc = city = ""
     online = prior = False
     memory = True
-    if assistant:
-        language = st.selectbox(
-            "Reply language", ["Auto", "English", "Hindi", "Hinglish"], key="language"
+    chats, settings = st.tabs(["Chats", "Settings"])
+    with chats:
+        search = st.text_input(
+            "Find chat by title",
+            key="find",
+            placeholder="Search chats",
+            label_visibility="collapsed",
+            icon=":material/search:",
         )
-        with st.expander("Knowledge library", icon=":material/folder_open:"):
-            st.caption(
-                "Extracted text stays on this PC. Reusing a filename replaces its index."
-            )
-            file = st.file_uploader(
-                "Add a document",
-                type=["txt", "md", "csv", "pdf", "docx"],
-                max_upload_size=10,
-            )
-            if st.button("Index locally", disabled=file is None) and file:
-                try:
-                    library.index(file.name, file.getvalue())
-                    st.success("Indexed. Choose it under Answer source.")
-                except Exception:
-                    st.error(
-                        "Could not index this file. Use a text-based document up to 10 MB."
-                    )
-            docs = [
-                r[0]
-                for r in library.query("SELECT DISTINCT name FROM docs ORDER BY name")
-            ]
-            if docs:
-                remove = st.selectbox("Manage indexed files", docs)
-                if st.button("Remove from index"):
-                    library.query("DELETE FROM docs WHERE name=?", (remove,))
-                    st.rerun()
-        source = st.selectbox(
-            "Answer source",
-            ["General", "Earlier chats"]
-            + (["All documents"] if docs else [])
-            + ["File · " + d for d in docs],
-            key="source",
-        )
-        if source.startswith("File · "):
-            doc = source[7:]
-        if source == "All documents":
-            doc = "::library::"
-        prior = source == "Earlier chats"
-        if doc or prior:
-            st.caption("Local excerpts only · Web tools disabled")
-        else:
-            if "web_enabled" not in st.session_state:
-                st.session_state.web_enabled = library.pref("web_enabled") == "1"
-            online = st.toggle(
-                "Online tools",
-                key="web_enabled",
-                on_change=lambda: library.save(
-                    "web_enabled", "1" if st.session_state.web_enabled else "0"
-                ),
-                help="Saved on this PC. Recognized live questions can send the current query to external providers. Stored notes and previous turns stay local.",
-            )
-        if online:
-            st.caption(
-                "Lookups send your query, URL or city to external providers. Keep requests free of personal information."
-            )
-            city = st.text_input(
-                "Weather city", placeholder="e.g. New Delhi", max_chars=75
-            )
-        with st.expander("Assistant tools"):
-            st.caption(
-                "Use /reason for a checked explanation, /code for code with tests, or /verify followed by a public claim with Online tools enabled. Search snippets can be wrong."
-            )
-            votes = dict(
-                library.query("SELECT rating,COUNT(*) FROM votes GROUP BY rating")
-            )
-            st.caption(
-                f"{votes.get(1, 0)} helpful · {votes.get(0, 0)} unhelpful · {len(library.reviewed())} approved corrections"
-            )
-            st.caption(
-                "Ratings stay local. Only corrections approved in Personal memory are eligible for training."
-            )
-        with st.expander("Personal memory", icon=":material/bookmark:"):
-            memory = st.checkbox("Use saved memories and corrections", True)
-            recall = st.checkbox(
-                "Recall related chats automatically",
-                False,
-                disabled=not memory,
-                help="Uses relevant earlier questions and replies locally. Search queries never include retrieved text.",
-            )
-            prefs = st.text_area(
-                "How should I respond?",
-                value=library.pref("preferences"),
-                max_chars=600,
-                placeholder="Use short answers and Python examples.",
-            )
-            if st.button("Save preferences"):
-                library.save("preferences", prefs)
-                st.success("Saved locally. Save an empty field to clear.")
-            st.divider()
-            with st.form("new_note", clear_on_submit=True):
-                topic = st.text_input("Topic", placeholder="My name", max_chars=80)
-                detail = st.text_area(
-                    "Memory", placeholder="What should I remember?", max_chars=1200
+        threads = request("/threads")
+        if not threads:
+            st.caption("Your conversations will appear here.")
+        for r in threads:
+            if search.lower() in r["title"].lower():
+                st.button(
+                    safe(r["title"]),
+                    icon=":material/chat_bubble_outline:",
+                    type="tertiary",
+                    key=r["thread"],
+                    disabled=r["thread"] == thread,
+                    on_click=select,
+                    args=(r["thread"],),
+                    width="stretch",
                 )
-                if st.form_submit_button("Add memory"):
-                    try:
-                        library.remember(topic, detail)
-                        st.success("Saved on this PC.")
-                    except ValueError as exc:
-                        st.warning(str(exc))
-            notes = library.notes()
-            if notes:
-                choices = {
-                    i: ("Correction" if correction else "Memory") + " · " + t[:55]
-                    for i, t, _, correction in notes
-                }
-                chosen = st.selectbox(
-                    "Manage saved items", list(choices), format_func=choices.__getitem__
-                )
-                i, t, b, is_fix = next(row for row in notes if row[0] == chosen)
-                st.text(t)
-                revised = st.text_area("Saved text", b, key=f"edit{i}", max_chars=1200)
-                if st.button("Update item", disabled=not revised.strip()):
-                    library.remember(t, revised, bool(is_fix))
-                    st.rerun()
-                if is_fix:
-                    approved = (t, b) in library.reviewed()
-                    if st.button(
-                        "Remove training approval"
-                        if approved
-                        else "Approve saved correction for training",
-                        disabled=revised != b,
-                    ):
-                        if approved:
-                            library.query("DELETE FROM approved WHERE note=?", (i,))
-                        else:
-                            library.query(
-                                "INSERT OR REPLACE INTO approved VALUES(?,?)",
-                                (i, library.digest(t, b)),
-                            )
-                        st.rerun()
-                if st.button("Delete selected item", key="forget"):
-                    library.query("DELETE FROM notes WHERE id=?", (i,))
-                    st.rerun()
-    with st.expander("Generation"):
-        temp = st.slider("Temperature", 0.0, 1.2, 0.0, 0.1, key="temp")
-        limit = st.slider(
-            "Maximum tokens",
-            8,
-            512 if assistant else 128,
-            256 if assistant else 40,
-            8,
-            key="limit" + str(assistant),
-        )
-    autoplay = cockpit.controls(assistant, online)
-    st.subheader("Recent chats")
-    search = st.text_input("Find chat by title", key="find")
-    for r in request("/threads"):
-        if search.lower() in r["title"].lower():
-            st.button(
-                safe(r["title"]) + " · " + r["thread"][:5],
-                key=r["thread"],
-                disabled=r["thread"] == thread,
-                on_click=select,
-                args=(r["thread"],),
-                width="stretch",
-            )
 
-st.title("MiniGPT Nexus")
-model_label = mode
+    with settings:
+        if assistant:
+            language = st.selectbox(
+                "Reply language",
+                ["Auto", "English", "Hindi", "Hinglish"],
+                key="language",
+            )
+            with st.expander("Knowledge library", icon=":material/folder_open:"):
+                st.caption(
+                    "Extracted text stays on this PC. Reusing a filename replaces its index."
+                )
+                file = st.file_uploader(
+                    "Add a document",
+                    type=["txt", "md", "csv", "pdf", "docx"],
+                    max_upload_size=10,
+                )
+                if st.button("Index locally", disabled=file is None) and file:
+                    try:
+                        library.index(file.name, file.getvalue())
+                        st.success("Indexed. Choose it under Answer source.")
+                    except Exception:
+                        st.error(
+                            "Could not index this file. Use a text-based document up to 10 MB."
+                        )
+                docs = [
+                    r[0]
+                    for r in library.query(
+                        "SELECT DISTINCT name FROM docs ORDER BY name"
+                    )
+                ]
+                if docs:
+                    remove = st.selectbox("Manage indexed files", docs)
+                    if st.button("Remove from index"):
+                        library.query("DELETE FROM docs WHERE name=?", (remove,))
+                        st.rerun()
+            source = st.selectbox(
+                "Answer source",
+                ["General", "Earlier chats"]
+                + (["All documents"] if docs else [])
+                + ["File · " + d for d in docs],
+                key="source",
+            )
+            if source.startswith("File · "):
+                doc = source[7:]
+            if source == "All documents":
+                doc = "::library::"
+            prior = source == "Earlier chats"
+            if doc or prior:
+                st.caption("Local excerpts only · Web tools disabled")
+            else:
+                if "web_enabled" not in st.session_state:
+                    st.session_state.web_enabled = library.pref("web_enabled") == "1"
+                online = st.toggle(
+                    "Online tools",
+                    key="web_enabled",
+                    on_change=lambda: library.save(
+                        "web_enabled", "1" if st.session_state.web_enabled else "0"
+                    ),
+                    help="Saved on this PC. Recognized live questions can send the current query to external providers. Stored notes and previous turns stay local.",
+                )
+            if online:
+                st.caption(
+                    "Lookups send your query, URL or city to external providers. Keep requests free of personal information."
+                )
+                city = st.text_input(
+                    "Weather city", placeholder="e.g. New Delhi", max_chars=75
+                )
+            with st.expander("Assistant tools"):
+                st.caption(
+                    "Use /reason for a checked explanation, /code for code with tests, or /verify followed by a public claim with Online tools enabled. Search snippets can be wrong."
+                )
+                votes = dict(
+                    library.query("SELECT rating,COUNT(*) FROM votes GROUP BY rating")
+                )
+                st.caption(
+                    f"{votes.get(1, 0)} helpful · {votes.get(0, 0)} unhelpful · {len(library.reviewed())} approved corrections"
+                )
+                st.caption(
+                    "Ratings stay local. Only corrections approved in Personal memory are eligible for training."
+                )
+            with st.expander("Personal memory", icon=":material/bookmark:"):
+                memory = st.checkbox("Use saved memories and corrections", True)
+                recall = st.checkbox(
+                    "Recall related chats automatically",
+                    False,
+                    disabled=not memory,
+                    help="Uses relevant earlier questions and replies locally. Search queries never include retrieved text.",
+                )
+                prefs = st.text_area(
+                    "How should I respond?",
+                    value=library.pref("preferences"),
+                    max_chars=600,
+                    placeholder="Use short answers and Python examples.",
+                )
+                if st.button("Save preferences"):
+                    library.save("preferences", prefs)
+                    st.success("Saved locally. Save an empty field to clear.")
+                st.divider()
+                with st.form("new_note", clear_on_submit=True):
+                    topic = st.text_input("Topic", placeholder="My name", max_chars=80)
+                    detail = st.text_area(
+                        "Memory", placeholder="What should I remember?", max_chars=1200
+                    )
+                    if st.form_submit_button("Add memory"):
+                        try:
+                            library.remember(topic, detail)
+                            st.success("Saved on this PC.")
+                        except ValueError as exc:
+                            st.warning(str(exc))
+                notes = library.notes()
+                if notes:
+                    choices = {
+                        i: ("Correction" if correction else "Memory") + " · " + t[:55]
+                        for i, t, _, correction in notes
+                    }
+                    chosen = st.selectbox(
+                        "Manage saved items",
+                        list(choices),
+                        format_func=choices.__getitem__,
+                    )
+                    i, t, b, is_fix = next(row for row in notes if row[0] == chosen)
+                    st.text(t)
+                    revised = st.text_area(
+                        "Saved text", b, key=f"edit{i}", max_chars=1200
+                    )
+                    if st.button("Update item", disabled=not revised.strip()):
+                        library.remember(t, revised, bool(is_fix))
+                        st.rerun()
+                    if is_fix:
+                        approved = (t, b) in library.reviewed()
+                        if st.button(
+                            "Remove training approval"
+                            if approved
+                            else "Approve saved correction for training",
+                            disabled=revised != b,
+                        ):
+                            if approved:
+                                library.query("DELETE FROM approved WHERE note=?", (i,))
+                            else:
+                                library.query(
+                                    "INSERT OR REPLACE INTO approved VALUES(?,?)",
+                                    (i, library.digest(t, b)),
+                                )
+                            st.rerun()
+                    if st.button("Delete selected item", key="forget"):
+                        library.query("DELETE FROM notes WHERE id=?", (i,))
+                        st.rerun()
+        with st.expander("Generation"):
+            temp = st.slider("Temperature", 0.0, 1.2, 0.0, 0.1, key="temp")
+            limit = st.slider(
+                "Maximum tokens",
+                8,
+                512 if assistant else 128,
+                256 if assistant else 40,
+                8,
+                key="limit" + str(assistant),
+            )
+        autoplay = cockpit.controls(assistant, online)
+
+rows = request("/history/" + thread)
+label = mode
 if mode.startswith("Qwen 3"):
-    info = request("/model")
     if info.get("adapter"):
-        model_label += (
+        label += (
             " · Fine-tuned" if info.get("active") == "qwen3" else " · Adapter selected"
         )
     else:
-        model_label += " · Base model"
-st.caption(
-    model_label
-    + "   /   "
-    + ("Web tools on" if online else "Web tools off")
-    + "   /   Runs locally"
+        label += " · Base model"
+status = "Web tools on" if online else "Web tools off"
+st.html(
+    f'<div class="nx-status"><span>{label}</span><span>{status} &nbsp; · &nbsp; Runs locally</span></div>'
 )
 if not assistant:
     st.info(
         "Experimental model trained from scratch. It often gets unfamiliar questions wrong."
     )
-elif online:
-    st.caption(
-        "Try /weather Jaipur, /news science, /scores NBA, /stock MSFT, /crypto bitcoin or /search solar cells"
+if rows:
+    transcript = "\n\n".join(
+        f"You\n{r['prompt']}\n\nMiniGPT\n{r['answer']}" for r in rows
     )
-rows = request("/history/" + thread)
+    with st.container(horizontal=True, vertical_alignment="center"):
+        st.caption(
+            f"{len(rows)} {'turn' if len(rows) == 1 else 'turns'} · Saved on this PC"
+        )
+        st.download_button(
+            "Save chat",
+            transcript,
+            file_name="nexus-chat.txt",
+            mime="text/plain",
+            icon=":material/download:",
+            on_click="ignore",
+            type="tertiary",
+        )
 ratings = dict(library.query("SELECT key,rating FROM votes"))
 for i, turn in enumerate(rows):
     with st.chat_message("user"):
@@ -291,6 +325,12 @@ for i, turn in enumerate(rows):
         st.markdown(
             safe(turn["answer"]) or "(End of response)", unsafe_allow_html=False
         )
+        code_status = python_check(turn["answer"])
+        if code_status:
+            if code_status.startswith("Python syntax"):
+                st.caption(code_status)
+            else:
+                st.warning(code_status)
         with st.container(horizontal=True, vertical_alignment="center"):
             st.caption(f"{turn['ms'] / 1000:.2f} s")
             if assistant:
@@ -338,33 +378,54 @@ for i, turn in enumerate(rows):
             )
 suggestion = None
 if not rows:
-    st.subheader("What would you like to explore?")
-    examples = (
-        ["Explain how rain forms", "Write a Python loop", "Calculate (18 + 6) * 4"]
-        if assistant
-        else ["Hello", "Repeat river", "What is 2 + 3?"]
-    )
-    if online:
-        examples = ["Today's weather", "/wiki Mars", "/news science"]
+    st.html("""<div class="nx-welcome"><div class="nx-orbit"><span>✦</span></div>
+    <h1>What’s on your mind?</h1>
+    <p>Ask a question, work through a problem or explore an idea.</p></div>""")
+    examples = [
+        ("Calculate", "9 squared minus 13. Answer with a number.", "calculate"),
+        (
+            "Write code",
+            "/code Write a Python function to group words by length.",
+            "code",
+        ),
+        ("Reason", "If tomorrow is Friday, what day is today?", "psychology"),
+        (
+            "Explore",
+            "/news science" if online else "Explain how rain forms in three sentences.",
+            "explore",
+        ),
+    ]
     if doc:
-        examples = ["Summarize this document", "List the main points"]
-    if prior:
-        examples = ["Find earlier questions about weather"]
-    suggestion = st.pills(
-        "Examples",
-        examples,
-        key="suggest" + thread + str(assistant) + str(online) + doc + str(prior),
-    )
+        examples = [
+            ("Summarize", "Summarize this document", "description"),
+            ("Key points", "List the main points", "list"),
+        ]
+    elif prior:
+        examples = [("Recall", "Find earlier questions about weather", "history")]
+    elif not assistant:
+        examples = [
+            ("Say hello", "Hello", "waving_hand"),
+            ("Repeat", "Repeat river", "repeat"),
+        ]
+    with st.container(key="examples"):
+        st.caption("Examples")
+        for j in range(0, len(examples), 2):
+            group = examples[j : j + 2]
+            for column, (title, text, icon) in zip(st.columns(len(group)), group):
+                if column.button(
+                    title,
+                    icon=f":material/{icon}:",
+                    help=text,
+                    width="stretch",
+                    key=f"example_{j}_{icon}",
+                ):
+                    suggestion = text
     if assistant:
         st.caption(
-            "Answers can be wrong. Use the sidebar to add documents or enable live lookups."
+            "Attach a photo for local analysis or type /ocr with an image. Extracted text may appear in history."
         )
-if assistant:
-    st.caption(
-        "Attach a screenshot or photo for local analysis. Type /ocr to extract text. Chat history can include extracted text. The image stays on this PC."
-    )
 entry = st.chat_input(
-    "Message MiniGPT or record a question",
+    "Message Nexus or record a question",
     key="prompt",
     max_chars=5000 if assistant else 1500,
     accept_audio=True,
@@ -424,6 +485,40 @@ if prompt and prompt.strip():
             )
 
             def stream():
+                # An already-running v1 service can finish existing chats until restart.
+                if not info.get("exact_answers") and not (picture or prior):
+                    answer = None
+                    if doc and doc != "::library::":
+                        if not library.retrieve(prompt, doc)[0]:
+                            answer = "No matching passages in that document. Try a specific keyword or ask for a summary."
+                    elif not doc:
+                        answer = exact_answer(
+                            prompt, rows[-1]["answer"] if rows else ""
+                        )
+                    if answer is not None:
+                        from contextlib import closing
+                        import sqlite3
+
+                        database = (
+                            os.getenv("NEXUS_TEST_DB", "ui-test.sqlite3")
+                            if os.getenv("MINIGPT_TEST")
+                            else str(
+                                Path(os.getenv("NEXUS_STATE", "."))
+                                / "conversations.sqlite3"
+                            )
+                        )
+                        with closing(sqlite3.connect(database, timeout=10)) as con, con:
+                            con.execute(
+                                "INSERT INTO turns(thread,prompt,answer,ms) VALUES(?,?,?,?)",
+                                (
+                                    thread,
+                                    prompt,
+                                    answer,
+                                    round((time.perf_counter() - started) * 1000, 2),
+                                ),
+                            )
+                        yield answer
+                        return
                 if (
                     not picture
                     and (

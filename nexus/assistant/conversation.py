@@ -79,12 +79,88 @@ def number(v):
     return format(v.normalize(), "f") if v else "0"
 
 
+DAYS = "monday tuesday wednesday thursday friday saturday sunday".split()
+RELATIVE = {
+    "yesterday": -1,
+    "today": 0,
+    "tomorrow": 1,
+    "the day after tomorrow": 2,
+    "the day before yesterday": -2,
+}
+
+
+def exact_answer(prompt, last=""):
+    """Only route complete, bounded questions with a single interpretation."""
+    q = " ".join(prompt.casefold().replace("’", "'").split()).rstrip(" .?!")
+    if len(q) > 160:
+        return None
+    q = re.sub(
+        r"[.?!, ]+(?:give just the answer|answer with a number|number only|one word|just the answer|only the number)$",
+        "",
+        q,
+    )
+    days = "|".join(DAYS)
+    rel = "|".join(RELATIVE)
+    match = re.fullmatch(
+        rf"if ({rel}) (?:is|was|will be) ({days})[, ]+what day (?:is|was|will) ({rel})(?: be)?",
+        q,
+    )
+    if match:
+        ref, day, asked = match.groups()
+        return DAYS[(DAYS.index(day) - RELATIVE[ref] + RELATIVE[asked]) % 7].title()
+    match = re.fullmatch(
+        rf"(?:what day is )?(\d{{1,6}}) days? (after|before) ({days})", q
+    )
+    if match:
+        count, direction, day = match.groups()
+        return DAYS[
+            (DAYS.index(day) + int(count) * (1 if direction == "after" else -1)) % 7
+        ].title()
+    return arithmetic(q, last)
+
+
+def python_check(answer):
+    """Parse fenced Python snippets without executing them."""
+    import ast
+
+    blocks = re.findall(
+        r"^\x60{3}(?:py|python|python3)[ \t]*\n(.*?)^\x60{3}",
+        answer,
+        re.M | re.S | re.I,
+    )
+    if not blocks:
+        return ""
+    for i, code in enumerate(blocks, 1):
+        try:
+            ast.parse(code)
+        except SyntaxError as exc:
+            return f"Python block {i}, line {exc.lineno} · {exc.msg}"
+        except (ValueError, RecursionError):
+            return f"Could not parse Python block {i}."
+    return "Python syntax checked · Code has not been run"
+
+
 def arithmetic(q, last):
     q = (
         re.sub(r"^(?:what is|what's|calculate|solve|how much is|find)\s+", "", q)
         .replace("×", "*")
         .replace("÷", "/")
     )
+    root = re.fullmatch(r"(?:the )?(square root|sqrt) (?:of )?(\d{1,24})", q)
+    if root:
+        from math import isqrt
+
+        n = int(root[2])
+        result = isqrt(n)
+        if result * result == n:
+            return str(result)
+        return None
+    q = re.sub(
+        r"(?<![\w.])(\d+(?:\.\d+)?) (squared|cubed)\b",
+        lambda m: f"({m[1]}**{2 if m[2] == 'squared' else 3})",
+        q,
+    )
+    q = q.replace(" to the power of ", "**")
     q = re.sub(r"(?<=\d)\s*(?:times|multiplied by|x)\s*(?=[\d(])", "*", q)
     for word, symbol in [("plus", "+"), ("minus", "-"), ("divided by", "/")]:
         q = q.replace(" " + word + " ", symbol)
@@ -150,7 +226,7 @@ def resolve(prompt, online, default_city, rows, city):
             .strftime("%A, %d %B %Y · %I:%M %p %Z (computer time)")
         )
     if len(q) < 160:
-        answer = arithmetic(q, last)
+        answer = exact_answer(q, last)
         if answer is not None:
             return direct(answer)
 

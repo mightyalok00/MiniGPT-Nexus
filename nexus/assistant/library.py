@@ -80,25 +80,37 @@ def index(name, raw):
 
 
 def retrieve(q, name):
-    words = [
-        w
-        for w in re.findall(r"\w+", q.lower())
-        if len(w) > 2
-        and w
-        not in "what where document summarize this the about does and are from that tell".split()
-    ]
-    rows = []
-    if words:
-        expr = " OR ".join('"' + w + '"' for w in words[:20])
-        rows = query(
-            "SELECT part,body FROM docs WHERE docs MATCH ? AND name=? ORDER BY rank LIMIT 3",
-            (expr, name),
+    summary = bool(
+        re.fullmatch(
+            r"(?:please )?(?:summari[sz]e(?: (?:this|the))?(?: (?:document|file|text|pdf))?|(?:give me |list )?(?:the )?(?:key points|main points|summary|overview|tldr)(?: of (?:this|the) (?:file|document))?)",
+            q.casefold().strip(" !.?"),
         )
-    if not rows:
+    )
+    if summary:
         rows = query(
             "SELECT part,body FROM docs WHERE name=? ORDER BY CAST(part AS INT) LIMIT 3",
             (name,),
         )
+    else:
+        ignored = set(
+            "what where when who which why how document summarize this the about does and are from that tell for was can you with file give please find show there say says".split()
+        )
+        words = list(
+            dict.fromkeys(
+                w
+                for w in re.findall(r"[\w\u0900-\u097f]+", q.casefold())
+                if (len(w) > 1 or w.isdigit()) and w not in ignored
+            )
+        )
+        rows = []
+        if words:
+            expr = " OR ".join('"' + w + '"' for w in words[:20])
+            rows = query(
+                "SELECT part,body FROM docs WHERE docs MATCH ? AND name=? ORDER BY rank LIMIT 3",
+                (expr, name),
+            )
+    if not rows:
+        return "", ""
     return "\n".join(
         f"Excerpt {i}\n{s}" for i, s in rows
     ), "\n\nLocal source · " + name + " · excerpts " + ", ".join(

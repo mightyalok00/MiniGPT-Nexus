@@ -28,6 +28,10 @@ with tempfile.TemporaryDirectory(dir=".") as tmp:
     library.index("two.txt", b"Orchid launch is in July.")
     text, source = library.across("Orchid launch")
     assert "June" in text and "July" in text and "two.txt" in source
+    assert library.retrieve("Where are the iguanas?", "one.txt") == ("", "")
+    assert "June" in library.retrieve("Summarize this document", "one.txt")[0]
+    assert "June" in library.retrieve("List the main points", "one.txt")[0]
+    assert "July" in library.retrieve("Orchid launch", "two.txt")[0]
     library.remember("test", "old", True)
     assert not library.reviewed()
     library.query(
