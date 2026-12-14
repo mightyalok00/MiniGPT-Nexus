@@ -1,0 +1,1 @@
+{"version":"2.0.0","tasks":[{"label":"Run MiniGPT","type":"process","command":"${workspaceFolder}/.venv/Scripts/python.exe","args":["start.py"],"options":{"cwd":"${workspaceFolder}"},"group":{"kind":"build","isDefault":true},"problemMatcher":[],"presentation":{"reveal":"always","panel":"dedicated"}}]}

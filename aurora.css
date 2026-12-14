@@ -1,0 +1,62 @@
+/* A fixed sky behind the app. Transform and opacity animate independently of Streamlit. */
+.stApp {
+  isolation: isolate;
+  --sky: light-dark(#f6f8ff, #080f21);
+  --paper: light-dark(rgb(255 255 255 / 79%), rgb(10 18 38 / 79%));
+  --edge: light-dark(rgb(60 50 124 / 12%), rgb(200 224 255 / 12%));
+  background: var(--sky);
+}
+.stApp::before, .stApp::after {
+  content: "";
+  position: fixed;
+  inset: -15%;
+  z-index: -1;
+  pointer-events: none;
+  transform-origin: center;
+}
+.stApp::before {
+  background:
+    radial-gradient(ellipse 43% 50% at 22% 18%, #7254f6 0%, transparent 90%),
+    radial-gradient(ellipse 38% 50% at 84% 65%, #008cae 0%, transparent 92%),
+    radial-gradient(ellipse 32% 38% at 42% 90%, #364fd5, transparent);
+  animation: mini-sky 19s ease-in-out infinite alternate;
+}
+.stApp::after {
+  background:
+    radial-gradient(ellipse 38% 35% at 74% 12%, #336bfa, transparent 94%),
+    radial-gradient(ellipse 42% 44% at 32% 70%, #bf3b9d, transparent 93%),
+    radial-gradient(ellipse 32% 35% at 93% 86%, #12bda3, transparent 90%);
+  animation: mini-veil 13s ease-in-out infinite alternate;
+}
+@keyframes mini-sky {
+  0% {transform: translate3d(-5%, -4%, 0) scale(1.08); opacity: .45}
+  45% {transform: translate3d(11%, 9%, 0) scale(1.08); opacity: .64}
+  100% {transform: translate3d(-3%, 11%, 0) scale(1.08); opacity: .4}
+}
+@keyframes mini-veil {
+  0% {transform: translate3d(6%, -3%, 0) scale(1.08); opacity: .51}
+  55% {transform: translate3d(-12%, 11%, 0) scale(1.08); opacity: .26}
+  100% {transform: translate3d(-7%, -8%, 0) scale(1.08); opacity: .59}
+}
+.stApp header, .stApp .stBottom > div {
+  background: transparent;
+}
+.stApp .stChatMessage {
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 1.15rem;
+  padding: 1.1rem;
+}
+.stApp .stChatInput {
+  box-shadow: 0 10px 35px #060a221f;
+  border-radius: 1.5rem;
+}
+.stApp .stMain .stCaptionContainer, .stApp .stMain .stCaptionContainer p, .stApp .stMain .stCaptionContainer a {color: light-dark(#1b2344,#e1eaff);}
+.stApp .stMainBlockContainer {padding-top: 5rem;}
+.stApp .stChatInput {background: light-dark(#fff,#121c35);}
+.stApp .stSidebar {background: light-dark(#fafaff,#10162a);}
+.stApp:has(.st-key-pause_sky input:checked)::before,
+.stApp:has(.st-key-pause_sky input:checked)::after { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .stApp::before, .stApp::after {animation: none; opacity: .32;}
+}
